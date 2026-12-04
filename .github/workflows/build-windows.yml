@@ -20,11 +20,12 @@ on:
         description: "Artifact / zip base name"
         type: string
         required: true
-      # Must match the version pinned in scripts/fetch-onnxruntime.ps1
+      # "latest" = newest stable release that publishes onnxruntime-win-x64-<v>.zip
+      # (resolved through the GitHub API by scripts/fetch-onnxruntime.ps1).
       onnxruntime_version:
-        description: "Prebuilt ONNX Runtime version"
+        description: "Prebuilt ONNX Runtime version (x.y.z or latest)"
         type: string
-        default: "1.23.1"
+        default: "latest"
 
 env:
   # Keep in sync with "builtin-baseline" in vcpkg.json.
@@ -40,9 +41,17 @@ jobs:
       VCPKG_ROOT: ${{ github.workspace }}/vcpkg-tool
       # Speeds up vcpkg dependency installs between runs (nlohmann-json).
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-bcache
-      ORT_VERSION: ${{ inputs.onnxruntime_version }}
+      # ORT_VERSION is set by the "Resolve ONNX Runtime version" step (neural only).
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve ONNX Runtime version
+        if: ${{ inputs.neural }}
+        id: ort
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/fetch-onnxruntime.ps1 -Version "${{ inputs.onnxruntime_version }}" -ResolveOnly
 
       - name: Restore pinned vcpkg clone
         uses: actions/cache@v4
@@ -60,8 +69,8 @@ jobs:
         if: ${{ inputs.neural }}
         uses: actions/cache@v4
         with:
-          path: _deps/onnxruntime-win-x64-${{ inputs.onnxruntime_version }}
-          key: onnxruntime-win-x64-${{ inputs.onnxruntime_version }}
+          path: _deps/onnxruntime-win-x64-${{ steps.ort.outputs.version }}
+          key: onnxruntime-win-x64-${{ steps.ort.outputs.version }}
 
       - name: Prepare build directories
         shell: bash
@@ -97,6 +106,8 @@ jobs:
       - name: Fetch prebuilt ONNX Runtime
         if: ${{ inputs.neural }}
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: scripts/fetch-onnxruntime.ps1 -Version $env:ORT_VERSION
 
       - name: Configure
