@@ -49,6 +49,9 @@ private:
     CPtr<ID2D1SolidColorBrush> Brush(unsigned rgb, float a = 1.0f);
     void    FillRound(const RECT& r, float rad, unsigned rgb, float a = 1.0f);
     void    Txt(const RECT& r, const wchar_t* s, IDWriteTextFormat* f, unsigned rgb, float a = 1.0f);
+    // WRL ComPtr has no implicit conversion to a raw pointer: forward the members.
+    void    Txt(const RECT& r, const wchar_t* s, const CPtr<IDWriteTextFormat>& f, unsigned rgb,
+                float a = 1.0f) { Txt(r, s, f.Get(), rgb, a); }
     void    DrawSlider(const RECT& track, float t, bool hot);
     void    DrawSwitch(const RECT& sw, bool on, bool hot);
     void    HoverGlyphButton(const RECT& r, const wchar_t* glyph, bool hot);

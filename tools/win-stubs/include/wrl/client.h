@@ -37,7 +37,8 @@ public:
     void Reset() noexcept { InternalRelease(); }
 
     T* operator->() const noexcept { return ptr_; }
-    operator T*() const noexcept { return ptr_; }   // real WRL: implicit raw-pointer conversion
+    // No implicit conversion to T*: the real WRL ComPtr has none either, and a
+    // stub that allowed it let MainWindow.cpp pass the Linux check yet fail on MSVC.
     explicit operator bool() const noexcept { return ptr_ != nullptr; }
 
     // Real WRL surface: As / AsIID / CopyTo (ComPtr is NOT an IUnknown —
