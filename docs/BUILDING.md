@@ -41,11 +41,11 @@ powershell -ExecutionPolicy Bypass -File scripts\fetch-onnxruntime.ps1   # downl
 cmake -B build -G "Visual Studio 17 2022" -A x64 `
     -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake" `
     -DFLOWSCALE_WITH_NEURAL=ON `
-    -DONNXRUNTIME_ROOT_DIR="$PWD\_deps\onnxruntime-win-x64-1.30.1"
+    -DONNXRUNTIME_ROOT_DIR="$PWD\_deps\onnxruntime-win-x64-1.23.1"
 cmake --build build --config Release
 ```
 
-`fetch-onnxruntime.ps1` pins version **1.30.1** (edit `-Version` to bump; add its SHA-256 to
+`fetch-onnxruntime.ps1` pins version **1.23.1** (edit `-Version` to bump; add its SHA-256 to
 the script's table). The runtime `onnxruntime.dll` / `onnxruntime_providers_shared.dll` are
 copied next to the exe automatically.
 

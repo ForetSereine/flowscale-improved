@@ -1,20 +1,22 @@
 # Downloads the official prebuilt ONNX Runtime for Windows x64 into _deps\
 # and prints the directory to pass to CMake as ONNXRUNTIME_ROOT_DIR.
-#   powershell -ExecutionPolicy Bypass -File scripts\fetch-onnxruntime.ps1 [-Version 1.30.1]
+#   powershell -ExecutionPolicy Bypass -File scripts\fetch-onnxruntime.ps1 [-Version 1.23.1]
 #
 # Why not the vcpkg port? The port compiles ORT from source (protobuf, abseil,
 # onnx ...) which takes hours; the official zip links identically and is what
 # the GitHub Actions workflow uses.
 param(
-    [string]$Version = "1.30.1"
+    [string]$Version = "1.23.1"
 )
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is ~10x faster without the progress bar
 
-# SHA-256 of onnxruntime-win-x64-<Version>.zip as published on the release page.
+# SHA-256 of onnxruntime-win-x64-<Version>.zip, copied from the release page.
+# (The previous default, 1.30.1, does not exist: the download returned 404, and
+# its pinned hash could not have come from a real file. Add the real hash of
+# the version below once read from https://github.com/microsoft/onnxruntime/releases.)
 $knownSha = @{
-    "1.30.1" = "9e70d829a7c2014c6f6d2889cd3578733c2e5bbe919e186b5f2038d59176ab13"
 }
 
 $depsDir = Join-Path (Split-Path -Parent $PSScriptRoot) "_deps"

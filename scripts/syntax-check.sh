@@ -66,7 +66,7 @@ for s in "${SRCS[@]}"; do check "$s"; done
 # Neural variant against the REAL onnxruntime headers (fetched on demand).
 if [ "$WITH_NEURAL" = "1" ]; then
   echo "-- neural variant (FS_WITH_NEURAL, real onnxruntime headers) --"
-  ORT_VER="1.30.1"
+  ORT_VER="1.23.1"
   ORT_DIR="$REPO/_deps/ort-headers-$ORT_VER"
   if [ ! -f "$ORT_DIR/onnxruntime_cxx_api.h" ]; then
     echo "   fetching onnxruntime-win-x64-$ORT_VER headers ..."
