@@ -1,6 +1,14 @@
-# FlowScale
+# FlowScale (improved frame generation)
+
+**English** · [Français](README.fr.md)
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+
+> This repository is based on [FlowScale](https://github.com/Yourself101BRO/flowscale) (MIT) by
+> the FlowScale contributors. It keeps their full history and adds a reworked frame-generation
+> algorithm and a bug fix. See [What changed in this version](#what-changed-in-this-version).
+>
+> Maintained by [ForetSereine](https://github.com/ForetSereine).
 
 **Open frame generation & scaling for Windows** — a free, open-source alternative to Lossless
 Scaling, built on Direct3D 11 compute shaders, with an optional **neural engine** (ONNX Runtime)
@@ -49,6 +57,38 @@ zero-copy GPU capture, and a HUD that *measures* capture→present latency so yo
 
 ---
 
+## What changed in this version
+
+**The frame generator was rewritten** (`src/framegen/shaders/*.hlsl`, `FrameGen.cpp`):
+
+| | Before | Now |
+|---|---|---|
+| Coarse search (1/4 res) | 3×3 block at the cell corner | 4×4 block (16 source px) at the cell centre, tie-break towards short vectors |
+| Refinement (1/2 res) | Only the cell's own coarse vector | Zero + own vector ±radius + **the 8 neighbouring vectors ±1**, so small or thin moving objects are kept |
+| Warp | One bilinear vector read at the pixel, which belongs to the *current* frame position, not to time *t* | Per pixel, the vector among the 3×3 neighbouring cells whose two warps agree best |
+| Occlusion fallback | The **un-warped** current frame (objects jump back: judder) | The nearest **warped** frame |
+
+**Bug fixed:** the flow grid was sized before the quality preset was applied, so the
+*Performance* preset (grid step 16) read a grid built for step 8. The grid is now sized after the
+preset and reallocated when the preset changes live.
+
+**Measurements.** On synthetic sequences with exact ground truth (camera pan, small / medium /
+fast textured objects, t = 0.25 and 0.5), mean absolute error is as follows (lower is better):
+
+| Method | Mean error |
+|---|---|
+| Plain cross-fade of the two frames | 0.0249 |
+| Previous FlowScale algorithm | 0.0322 |
+| **This version** | **0.0121** |
+
+On a camera pan, the error goes from 0.068 to 0.006. To reproduce:
+`python3 tools/sim/framegen_compare.py subpix` (needs only numpy).
+
+**Not yet verified:** these changes have not been run on a real Windows machine. The C++ was
+compile-checked, but the shaders (compiled at runtime) were only reviewed by hand, and the
+measurements come from synthetic scenes, not real games. Each generated frame costs more GPU
+time than before. Please report any problem in the Issues.
+
 ## Requirements
 
 * Windows 10 20H1 (build 19041) or Windows 11
@@ -57,27 +97,21 @@ zero-copy GPU capture, and a HUD that *measures* capture→present latency so yo
   [docs/BUILDING.md](docs/BUILDING.md)
 * **No local toolchain needed** — GitHub Actions compiles it for you (below)
 
-## Compile it on GitHub (no Windows toolchain required)
+## Get the exe (built by GitHub)
 
 The repo ships with GitHub Actions workflows that build, test and package everything on
 GitHub's own Windows runners (free for public repositories):
 
-1. **Push the repo to GitHub** (from the `FlowScale` folder):
-   ```bash
-   git init && git add -A && git commit -m "FlowScale initial import"
-   git branch -M main
-   git remote add origin https://github.com/<YOUR-USER>/FlowScale.git
-   git push -u origin main
-   ```
-2. **Open the Actions tab** on your repo. A *CI* run starts automatically and builds three jobs:
+1. **Open the Actions tab** of the repo. Every push starts a *CI* run with three jobs:
    * `Windows x64 (standard)` — the app, shaders and math tests
    * `Windows x64 (ONNX neural)` — same + the neural engine linked against official prebuilt
      ONNX Runtime
    * `Linux (portable math tests)` — the dependency-free pacing/optical-flow unit tests
-3. **Download your exe:** open the finished run and scroll to *Artifacts* —
+2. **Download your exe:** open the finished run and scroll to *Artifacts* —
    `FlowScale-win64` / `FlowScale-win64-neural` each contain a runnable zip
-   (`FlowScale.exe` + `shaders\` + `models\`). Unzip anywhere and run.
-4. **Publish a release** when ready:
+   (`FlowScale.exe` + `shaders\` + `models\`). You must be signed in to GitHub to download them.
+   Unzip anywhere and run.
+3. **Publish a release** when ready:
    ```bash
    git tag v0.1.0 && git push origin v0.1.0
    ```
