@@ -66,17 +66,18 @@ for s in "${SRCS[@]}"; do check "$s"; done
 # Neural variant against the REAL onnxruntime headers (fetched on demand).
 if [ "$WITH_NEURAL" = "1" ]; then
   echo "-- neural variant (FS_WITH_NEURAL, real onnxruntime headers) --"
-  ORT_VER="1.23.1"
+  # Headers from Microsoft's NuGet package (the GitHub release zips are gone).
+  ORT_VER="1.32.0"
   ORT_DIR="$REPO/_deps/ort-headers-$ORT_VER"
   if [ ! -f "$ORT_DIR/onnxruntime_cxx_api.h" ]; then
-    echo "   fetching onnxruntime-win-x64-$ORT_VER headers ..."
+    echo "   fetching Microsoft.ML.OnnxRuntime $ORT_VER headers from nuget.org ..."
     mkdir -p "$REPO/_deps"
     if command -v curl >/dev/null && command -v unzip >/dev/null; then
-      curl -sL --max-time 300 -o "$REPO/_deps/ort.zip" \
-        "https://github.com/microsoft/onnxruntime/releases/download/v$ORT_VER/onnxruntime-win-x64-$ORT_VER.zip" \
-      && unzip -q -o "$REPO/_deps/ort.zip" "onnxruntime-win-x64-$ORT_VER/include/*" -d "$REPO/_deps/" \
-      && rm -rf "$ORT_DIR" && mv "$REPO/_deps/onnxruntime-win-x64-$ORT_VER/include" "$ORT_DIR" \
-      && rm -f "$REPO/_deps/ort.zip"
+      curl -sL --max-time 600 -o "$REPO/_deps/ort.nupkg" \
+        "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$ORT_VER/microsoft.ml.onnxruntime.$ORT_VER.nupkg" \
+      && rm -rf "$ORT_DIR" && mkdir -p "$ORT_DIR" \
+      && unzip -q -j -o "$REPO/_deps/ort.nupkg" "build/native/include/*" -d "$ORT_DIR" \
+      && rm -f "$REPO/_deps/ort.nupkg"
     fi
   fi
   if [ -f "$ORT_DIR/onnxruntime_cxx_api.h" ]; then

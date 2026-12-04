@@ -88,7 +88,8 @@ if (WIN32)
             endif()
             message(STATUS "Neural engine: using onnxruntime CMake package")
         else()
-            # Route B (recommended, what CI uses): the official prebuilt release zip.
+            # Route B (recommended, what CI uses): the official prebuilt binaries from
+            # the Microsoft.ML.OnnxRuntime NuGet package.
             #   scripts\fetch-onnxruntime.ps1  ->  _deps\onnxruntime-win-x64-<ver>\
             # then configure with -DONNXRUNTIME_ROOT_DIR=<that directory>
             set(ONNXRUNTIME_ROOT_DIR "" CACHE PATH

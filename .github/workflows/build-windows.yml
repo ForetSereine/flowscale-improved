@@ -20,8 +20,8 @@ on:
         description: "Artifact / zip base name"
         type: string
         required: true
-      # "latest" = newest stable release that publishes onnxruntime-win-x64-<v>.zip
-      # (resolved through the GitHub API by scripts/fetch-onnxruntime.ps1).
+      # "latest" = newest stable Microsoft.ML.OnnxRuntime on nuget.org
+      # (resolved by scripts/fetch-onnxruntime.ps1).
       onnxruntime_version:
         description: "Prebuilt ONNX Runtime version (x.y.z or latest)"
         type: string
@@ -49,8 +49,6 @@ jobs:
         if: ${{ inputs.neural }}
         id: ort
         shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: scripts/fetch-onnxruntime.ps1 -Version "${{ inputs.onnxruntime_version }}" -ResolveOnly
 
       - name: Restore pinned vcpkg clone
@@ -106,8 +104,6 @@ jobs:
       - name: Fetch prebuilt ONNX Runtime
         if: ${{ inputs.neural }}
         shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: scripts/fetch-onnxruntime.ps1 -Version $env:ORT_VERSION
 
       - name: Configure

@@ -45,9 +45,11 @@ cmake -B build -G "Visual Studio 17 2022" -A x64 `
 cmake --build build --config Release
 ```
 
-`fetch-onnxruntime.ps1` takes `-Version latest` by default: it asks the GitHub API for the newest
-stable release that publishes `onnxruntime-win-x64-<version>.zip`, and checks the download against
-the SHA-256 digest GitHub reports. Pass `-Version 1.x.y` to pin a release. The runtime `onnxruntime.dll` / `onnxruntime_providers_shared.dll` are
+`fetch-onnxruntime.ps1` takes `-Version latest` by default: it downloads the newest stable
+`Microsoft.ML.OnnxRuntime` package from nuget.org (Microsoft's official binaries), checks it against
+the SHA-512 nuget.org publishes, and lays it out as `include\` + `lib\`. Pass `-Version 1.x.y` to pin
+a release. (The GitHub release zips are gone: github.com/microsoft/onnxruntime has returned 404
+since November 2026.) The runtime `onnxruntime.dll` / `onnxruntime_providers_shared.dll` are
 copied next to the exe automatically.
 
 ### Route B: the vcpkg port (built from source — slow)
