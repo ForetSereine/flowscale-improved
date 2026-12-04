@@ -113,26 +113,12 @@ void FrameGen::RecomputeFlow() {
     ctx->CSSetShader(nullptr, nullptr, 0);
 }
 
-bool FrameGen::Init(Device& dev, uint32_t srcW, uint32_t srcH, FgQuality q, float artifactSup) {
-    dev_ = &dev;
-    w_ = srcW; h_ = srcH;
+void FrameGen::AllocFlow() {
     gw_ = std::max(1u, (w_ + gridStep_ - 1) / gridStep_);
     gh_ = std::max(1u, (h_ + gridStep_ - 1) / gridStep_);
-
-    const std::wstring dir = FgShaderDir();
-    if (!toY_.Compile(dev.Dev(), dir + L"\\rgba_to_y.hlsl"))     return false;
-    if (!down2x_.Compile(dev.Dev(), dir + L"\\downsample2x.hlsl")) return false;
-    if (!coarse_.Compile(dev.Dev(), dir + L"\\flow_coarse.hlsl")) return false;
-    if (!refine_.Compile(dev.Dev(), dir + L"\\flow_refine.hlsl")) return false;
-    if (!blend_.Compile(dev.Dev(), dir + L"\\warp_blend.hlsl"))   return false;
-
-    cb_        = dev.CreateConstantBuffer(sizeof(FgCb));
-    samPoint_  = dev.CreateSampler(false);
-    samLinear_ = dev.CreateSampler(true);
-
-    BuildYChain(a_);
-    BuildYChain(b_);
-
+    Device& dev = *dev_;
+    flowA_.Reset(); flowASrv_.Reset(); flowAUav_.Reset();
+    flowB_.Reset(); flowBSrv_.Reset(); flowBUav_.Reset();
     auto mkFlow = [&](CPtr<ID3D11Texture2D>& tex, CPtr<ID3D11ShaderResourceView>& srv,
                       CPtr<ID3D11UnorderedAccessView>& uav) {
         D3D11_TEXTURE2D_DESC td{};
@@ -150,6 +136,31 @@ bool FrameGen::Init(Device& dev, uint32_t srcW, uint32_t srcH, FgQuality q, floa
     };
     mkFlow(flowA_, flowASrv_, flowAUav_);
     mkFlow(flowB_, flowBSrv_, flowBUav_);
+    allocStep_ = gridStep_;
+}
+
+bool FrameGen::Init(Device& dev, uint32_t srcW, uint32_t srcH, FgQuality q, float artifactSup) {
+    dev_ = &dev;
+    w_ = srcW; h_ = srcH;
+    // Quality preset first: it decides gridStep_, which sizes the flow grid.
+    // (Previously the grid was sized with the default step and the preset applied
+    // afterwards, so "Performance" (step 16) read a grid built for step 8.)
+    ApplySettings(q, artifactSup);
+
+    const std::wstring dir = FgShaderDir();
+    if (!toY_.Compile(dev.Dev(), dir + L"\\rgba_to_y.hlsl"))     return false;
+    if (!down2x_.Compile(dev.Dev(), dir + L"\\downsample2x.hlsl")) return false;
+    if (!coarse_.Compile(dev.Dev(), dir + L"\\flow_coarse.hlsl")) return false;
+    if (!refine_.Compile(dev.Dev(), dir + L"\\flow_refine.hlsl")) return false;
+    if (!blend_.Compile(dev.Dev(), dir + L"\\warp_blend.hlsl"))   return false;
+
+    cb_        = dev.CreateConstantBuffer(sizeof(FgCb));
+    samPoint_  = dev.CreateSampler(false);
+    samLinear_ = dev.CreateSampler(true);
+
+    BuildYChain(a_);
+    BuildYChain(b_);
+    AllocFlow();
 
     // Generated output at source resolution (the scaler chain scales it after).
     D3D11_TEXTURE2D_DESC od{};
@@ -165,7 +176,6 @@ bool FrameGen::Init(Device& dev, uint32_t srcW, uint32_t srcH, FgQuality q, floa
     }
 
     hasPrev_ = hasCur_ = false;
-    ApplySettings(q, artifactSup);
     LOGI("FrameGen ready (%ux%u, flow grid %ux%u)", w_, h_, gw_, gh_);
     return true;
 }
@@ -174,14 +184,24 @@ void FrameGen::ApplySettings(FgQuality q, float artifactSup) {
     switch (q) {
     case FgQuality::Performance:
         coarseR_ = 10; refineR_ = 0; useRefine_ = false; gridStep_ = 16; break;
+    // refineR only widens the search around a cell's own coarse vector; the 8
+    // neighbour vectors are always tested at +-1. The coarse vector is already
+    // accurate to +-2 half-res px, so a small radius loses nothing.
     case FgQuality::Balanced:
-        coarseR_ = 12; refineR_ = 5; useRefine_ = true; gridStep_ = 8; break;
+        coarseR_ = 12; refineR_ = 2; useRefine_ = true; gridStep_ = 8; break;
     case FgQuality::Quality:
-        coarseR_ = 16; refineR_ = 6; useRefine_ = true; gridStep_ = 8; break;
+        coarseR_ = 16; refineR_ = 3; useRefine_ = true; gridStep_ = 8; break;
     }
     // Artifact suppression slider: stronger = smaller flow clamp + harder occlusion falloff.
     clampFrac_ = 0.04f + 0.16f * (1.0f - std::clamp(artifactSup, 0.0f, 1.0f));
     kOcc_ = 8.0f + 12.0f * std::clamp(artifactSup, 0.0f, 1.0f);
+
+    // Live preset change that alters the grid: resize the flow textures and
+    // rebuild the current flow so the next Generate() reads a consistent grid.
+    if (flowA_ && gridStep_ != allocStep_) {
+        AllocFlow();
+        if (Ready()) RecomputeFlow();
+    }
 }
 
 void FrameGen::OnNewRealFrame(ID3D11Texture2D* rgba) {
@@ -204,6 +224,7 @@ ID3D11Texture2D* FrameGen::Generate(double t) {
     p.tau = tau_;
     p.kOcc = kOcc_;
     p.flowClamp = FlowClampPx();
+    p.gridStep = gridStep_;          // warp_blend maps pixels to flow cells
     UploadCb(ctx, cb_.Get(), p);
 
     ID3D11ShaderResourceView* srvs[5] = {
@@ -232,6 +253,7 @@ void FrameGen::Shutdown() {
     out_.Reset(); outUav_.Reset(); cb_.Reset(); samPoint_.Reset(); samLinear_.Reset();
     dev_ = nullptr;
     w_ = h_ = gw_ = gh_ = 0;
+    allocStep_ = 0;
     hasPrev_ = hasCur_ = false;
 }
 

@@ -16,7 +16,7 @@ Scaling, plus things LS does not give you.
 
 | Feature | FlowScale | Notes |
 |---|---|---|
-| Frame generation (flow-based, no ML) | ✅ x2 / x3 / x4 | Coarse-to-fine block-matching optical flow, occlusion-aware bidirectional warping |
+| Frame generation (flow-based, no ML) | ✅ x2 / x3 / x4 | Coarse-to-fine block matching with neighbour candidates, per-pixel vector selection by bidirectional consistency, occlusion-aware warping |
 | Neural frame interpolation (trainable) | ✅ optional | Drop an ONNX model in `bin/models/`, or train one with the included PyTorch pipeline |
 | Upscalers | Nearest, Bilinear, Sharp Bilinear, Lanczos-3, FS1 (edge-adaptive), RCAS/CAS sharpening | All original implementations in HLSL compute |
 | **User shader hot-reload** | ✅ | Drop any `.hlsl` compute shader into the shader folder, press F5 — no restart |

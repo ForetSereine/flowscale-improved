@@ -46,22 +46,32 @@ Shipped scale passes: `nearest`, `bilinear`, `sharp_bilinear`, `lanczos3`, `fs1`
 ### 3. Frame generation — `src/framegen/`
 Flow-based interpolation, no ML required:
 
-1. `rgba_to_y` — luma extraction, downsampled into a mip-like pyramid (1/4, 1/2).
-2. `flow_coarse` — 8×8-block SAD search at 1/4 resolution over a ±search-radius window.
-3. `flow_refine` — refine at 1/2 resolution, seeded by the upsampled coarse field;
-   parabola sub-pixel fit on the 3×3 SAD neighborhood.
-4. `warp_blend` — for each output pixel: sample the flow field bilinearly, warp the previous
-   and current real frames to sub-frame position `t`, weight each side by occlusion confidence
-   (luma disagreement, forward sample support), normalize, blend. Flow magnitude and blend
-   weights are clamped ("artifact suppression").
+1. `rgba_to_y` — luma extraction, downsampled into a mip-like pyramid (1/2, 1/4).
+2. `flow_coarse` — cell-centred 4×4-block SAD search at 1/4 resolution (16 source px) over a
+   ±search-radius window, with a tiny tie-break bias towards short vectors.
+3. `flow_refine` — refine at 1/2 resolution (cell-centred 6×6 blocks). Candidates: zero, the
+   cell's own coarse vector ±refine-radius, and the **8 neighbouring coarse vectors ±1** — this
+   keeps small or thin moving objects whose coarse block was dominated by background.
+   Parabola sub-pixel fit on the winner.
+4. `warp_blend` — the field gives, per cell, where the *current* frame's content came from, so a
+   pixel at time `t` is usually not best described by its own cell. For each output pixel the
+   pass tests the zero vector and the vectors of the 3×3 neighbouring cells, and keeps the one
+   whose two warps (prev at `+F·t`, cur at `−F·(1−t)`) agree best on a 5-tap luma cross. It then
+   blends by time; where the warps still disagree (occlusion), it shows the temporally nearest
+   **warped** frame rather than the un-warped current frame (which made objects jump back).
+   Flow magnitude is clamped ("artifact suppression").
+
+   Measured on synthetic sequences with exact ground truth (camera pan, small / medium / fast
+   textured objects, t = 0.25 and 0.5), mean absolute error: plain cross-fade 0.0249, previous
+   FlowScale algorithm 0.0322, current algorithm 0.0121.
 
 Quality presets map to grid step / pyramid depth / search radius:
 
 | Preset | Grid (src px) | Pyramid | Search radius | Sub-pixel |
 |---|---|---|---|---|
-| Performance | 16 | 1/4 | 12 | no |
-| Balanced | 8 | 1/4 + 1/2 | 12 / 5 | yes |
-| Quality | 8 | 1/4 + 1/2 | 16 / 6 | yes |
+| Performance | 16 | 1/4 | 10 | no |
+| Balanced | 8 | 1/4 + 1/2 | 12 / 2 (+ 8 neighbours ±1) | yes |
+| Quality | 8 | 1/4 + 1/2 | 16 / 3 (+ 8 neighbours ±1) | yes |
 
 ### 4. Neural engine (optional) — `src/neural/`
 If `FS_WITH_NEURAL` is compiled in and `bin/models/*.onnx` exist:

@@ -6,6 +6,7 @@
 //   flow_refine(Yb_prev, Yb_cur, flowA) -> flowB (+ parabola sub-pixel)
 // On generated ticks:
 //   warp_blend(prev, cur, Yfull both, flowB, t) -> generated RGBA (source resolution)
+//     (per-pixel choice among the 3x3 neighbouring flow cells, see warp_blend.hlsl)
 // The scaler chain treats generated frames exactly like real ones afterwards.
 #pragma once
 #include <cmath>
@@ -71,6 +72,7 @@ private:
     void BuildYChain(YChain& y);
     void ComputeYChain(YChain& y);          // rgba -> full -> half -> quart
     void RecomputeFlow();                   // coarse (+ refine) after each real frame
+    void AllocFlow();                       // (re)creates flow textures for gridStep_
     float FlowClampPx() const { return clampFrac_ * sqrtf(float(w_ * w_ + h_ * h_)); }
 
     Device* dev_ = nullptr;
@@ -90,8 +92,9 @@ private:
     CShader toY_, down2x_, coarse_, refine_, blend_;
 
     // Tunables (quality preset + artifact suppression slider).
-    int   coarseR_ = 12, refineR_ = 5;
+    int   coarseR_ = 12, refineR_ = 2;
     int   gridStep_ = 8;
+    int   allocStep_ = 0;                // gridStep_ the flow textures were built for
     bool  useRefine_ = true;
     float tau_ = 0.10f, kOcc_ = 14.0f, clampFrac_ = 0.12f;
 };
