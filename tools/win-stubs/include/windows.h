@@ -290,6 +290,17 @@ inline int QueryPerformanceFrequency(LARGE_INTEGER* f) { if (f) f->QuadPart = 10
 inline void OutputDebugStringA(LPCSTR) {}
 inline DWORD GetFileAttributesW(LPCWSTR) { return INVALID_FILE_ATTRIBUTES; }
 inline BOOL CreateDirectoryW(LPCWSTR, void*) { return TRUE; }
+// File I/O (used to write out the embedded shaders on first run).
+#define FILE_ATTRIBUTE_DIRECTORY 0x00000010
+#define FILE_ATTRIBUTE_NORMAL    0x00000080
+#define GENERIC_READ             0x80000000L
+#define GENERIC_WRITE            0x40000000L
+#define FILE_SHARE_READ          0x00000001
+#define CREATE_ALWAYS            2
+#define OPEN_EXISTING            3
+inline HANDLE CreateFileW(LPCWSTR, DWORD, DWORD, void*, DWORD, DWORD, HANDLE) { return INVALID_HANDLE_VALUE; }
+inline BOOL WriteFile(HANDLE, LPCVOID, DWORD, LPDWORD written, void*) { if (written) *written = 0; return FALSE; }
+inline BOOL ReadFile(HANDLE, void*, DWORD, LPDWORD read, void*) { if (read) *read = 0; return FALSE; }
 inline HANDLE GetCurrentProcess() { return nullptr; }
 inline DWORD GetCurrentProcessId() { return 0; }
 inline BOOL IsDebuggerPresent() { return FALSE; }

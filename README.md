@@ -97,6 +97,13 @@ time than before. Please report any problem in the Issues.
   [docs/BUILDING.md](docs/BUILDING.md)
 * **No local toolchain needed** — GitHub Actions compiles it for you (below)
 
+## Download
+
+**[Latest release → `FlowScale-…-win64.exe`](../../releases/latest)**: a single file, no install
+and no GitHub account needed. On first launch it writes its shaders to a `shaders\` folder next
+to it (or to `%LOCALAPPDATA%\FlowScale\shaders` if that folder is read-only). The same page also
+has the zip and the *neural* build.
+
 ## Get the exe (built by GitHub)
 
 The repo ships with GitHub Actions workflows that build, test and package everything on

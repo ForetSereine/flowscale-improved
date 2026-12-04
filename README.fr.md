@@ -104,6 +104,13 @@ demande plus de calcul GPU qu'avant. Signalez tout problème dans les Issues.
 * **Aucun outil de compilation nécessaire** : GitHub Actions compile le programme pour vous (voir
   ci-dessous)
 
+## Télécharger
+
+**[Dernière version → `FlowScale-…-win64.exe`](../../releases/latest)** : un seul fichier, sans
+installation et sans compte GitHub. Au premier lancement, il crée ses shaders dans un dossier
+`shaders\` à côté de lui (ou dans `%LOCALAPPDATA%\FlowScale\shaders` si ce dossier est protégé en
+écriture). La même page propose aussi le zip et la version *neuronale*.
+
 ## Récupérer l'exécutable (compilé par GitHub)
 
 Le dépôt contient des workflows GitHub Actions qui compilent, testent et empaquettent tout sur les

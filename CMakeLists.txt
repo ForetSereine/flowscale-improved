@@ -39,10 +39,31 @@ if (WIN32)
 
     # Embedded comctl32-v6 manifest (themed dark native controls) + version info.
     target_sources(FlowScale PRIVATE src/app/FlowScale.rc)
+
+    # Shaders embedded in the exe: a lone FlowScale.exe recreates shaders\ on
+    # first run (see EnsureShaders in src/app/main.cpp).
+    file(GLOB FS_EMBED_SHADER_SRC CONFIGURE_DEPENDS
+        ${CMAKE_SOURCE_DIR}/src/scaling/shaders/*.hlsl
+        ${CMAKE_SOURCE_DIR}/src/scaling/shaders/*.hlsli
+        ${CMAKE_SOURCE_DIR}/src/framegen/shaders/*.hlsli
+        ${CMAKE_SOURCE_DIR}/src/framegen/shaders/*.hlsl
+        ${CMAKE_SOURCE_DIR}/shaders/user/*.hlsl)
+    set(FS_EMBED_HEADER ${CMAKE_CURRENT_BINARY_DIR}/generated/embedded_shaders.h)
+    add_custom_command(
+        OUTPUT ${FS_EMBED_HEADER}
+        COMMAND ${CMAKE_COMMAND} -DSRC_ROOT=${CMAKE_SOURCE_DIR} -DOUT=${FS_EMBED_HEADER}
+                -P ${CMAKE_SOURCE_DIR}/cmake/EmbedShaders.cmake
+        DEPENDS ${FS_EMBED_SHADER_SRC} ${CMAKE_SOURCE_DIR}/cmake/EmbedShaders.cmake
+        COMMENT "Embedding shaders into FlowScale.exe")
+    target_sources(FlowScale PRIVATE ${FS_EMBED_HEADER})
+    target_include_directories(FlowScale PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     if (MSVC)
         # The manifest is already embedded by FlowScale.rc; a second one generated
         # by the linker makes CVTRES fail with "duplicate resource" (CVT1100).
         target_link_options(FlowScale PRIVATE /MANIFEST:NO)
+        # Static C++ runtime: the exe runs without the Visual C++ Redistributable.
+        set_property(TARGET FlowScale PROPERTY
+            MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif()
 
     # Sources include their headers as "mod/Header.h" relative to src/.

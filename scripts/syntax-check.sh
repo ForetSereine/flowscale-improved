@@ -36,6 +36,11 @@ SRCS=(
   src/neural/NeuralEngine.cpp
 )
 
+# main.cpp includes the header that embeds the shaders; generate it like the build does.
+GEN="$(mktemp -d)"
+trap 'rm -rf "$GEN"' EXIT
+cmake -DSRC_ROOT="$REPO" -DOUT="$GEN/embedded_shaders.h" -P "$REPO/cmake/EmbedShaders.cmake" || exit 1
+
 WITH_NEURAL=0
 [ "${1:-}" = "--neural" ] && WITH_NEURAL=1
 
@@ -45,7 +50,7 @@ check() {
   if ! g++ -fsyntax-only -std=c++20 -Wno-unknown-pragmas \
         -DNOMINMAX -DWIN32_LEAN_AND_MEAN -DUNICODE -D_UNICODE \
         -D_WIN32_WINNT=0x0A00 '-DFS_VERSION="0.1.0"' \
-        -I"$STUBS" -I"$REPO/src" "$@" "$REPO/$src" 2>"$src.err"; then
+        -I"$STUBS" -I"$REPO/src" -I"$GEN" "$@" "$REPO/$src" 2>"$src.err"; then
     echo "FAIL  $src"
     grep -E "error|Error" "$src.err" | head -12
     fail=1
